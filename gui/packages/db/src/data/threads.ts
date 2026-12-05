@@ -284,6 +284,8 @@ export interface CreateThreadInput {
   projectId: string;
   environmentId?: string | null;
   providerId: string;
+  codexAccountId?: string | null;
+  codexAccountOwnerId?: string | null;
   title?: string | null;
   titleFallback?: string | null;
   pinned?: boolean;
@@ -325,6 +327,8 @@ export function createThread(
           projectId: input.projectId,
           environmentId: input.environmentId ?? null,
           providerId: input.providerId,
+          codexAccountId: input.codexAccountId ?? null,
+          codexAccountOwnerId: input.codexAccountOwnerId ?? null,
           title: input.title ?? null,
           titleFallback: input.titleFallback ?? null,
           pinnedAt: input.pinned ? now : null,

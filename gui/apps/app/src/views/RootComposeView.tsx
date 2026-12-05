@@ -591,7 +591,7 @@ export function RootComposeView() {
           ? request.input[0].text
           : "";
       const firstAgent =
-        forkSeed === null && sendAt === undefined
+        forkSeed === null && sendAt === undefined && request.codexAccountId === undefined
           ? claimFirstAgentSubmit(jotaiStore, firstText)
           : null;
       const createRequest = firstAgent

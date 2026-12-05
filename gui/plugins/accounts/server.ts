@@ -2250,7 +2250,8 @@ export default async function plugin(room: RoomPluginApi) {
     // Local turns started before plugin startup have no known account. Cloud uses the selected login.
     const observed = threadAccount.get(event.threadId);
     const ran = observed?.key.startsWith(`${provider.data}:`) ? observed : undefined;
-    const used = ran?.id ?? current(provider.data);
+    const assigned = provider.data === "codex" ? thread?.codexAccountId : null;
+    const used = assigned ?? ran?.id ?? current(provider.data);
     // Cloud Antigravity only matches the desktop pick once Cloud confirmed following it.
     if (thread?.executionTarget === "cloud" && provider.data === "acp-antigravity" && agyInCloud !== used)
       return;
@@ -2259,10 +2260,10 @@ export default async function plugin(room: RoomPluginApi) {
         ? codexAccounts > 0
         : ids(provider.data).length > 1;
     if (
-      (ran !== undefined || thread?.executionTarget === "cloud") &&
+      (assigned != null || ran !== undefined || thread?.executionTarget === "cloud") &&
       (used !== LOCAL || several)
     ) {
-      const key = ran?.key ?? limitKey(provider.data, used);
+      const key = assigned != null ? limitKey(provider.data, used) : (ran?.key ?? limitKey(provider.data, used));
       limits[key] = limitMark(event.rateLimits, usage.get(used)?.windows);
       limitedAt.set(key, Date.now());
       // Start the baseline read before publishing the rejection to open panels.
@@ -2273,7 +2274,7 @@ export default async function plugin(room: RoomPluginApi) {
       await changed();
     }
     // Core continues Cloud threads on a new login (ADR 0117).
-    if (thread?.executionTarget === "cloud") return;
+    if (thread?.executionTarget === "cloud" || assigned != null) return;
     // Noted even with one account: adding and picking a second one continues it too.
     await limited.record(
       event.threadId,
@@ -2352,8 +2353,11 @@ export default async function plugin(room: RoomPluginApi) {
     "codex",
     async (context: { threadId?: string }) => {
       // Read the account before the await, so a switch during it can't note the new one for this turn.
-      const id = codexInUse;
-      noteThreadAccount(await newTurn(context.threadId), "codex", id);
+      const fallback = codexInUse;
+      const threadId = await newTurn(context.threadId);
+      if (!threadId) return [];
+      const thread = await room.sdk.threads.get({ threadId }).catch(() => null);
+      noteThreadAccount(threadId, "codex", thread?.codexAccountId ?? fallback);
       return [];
     },
   );

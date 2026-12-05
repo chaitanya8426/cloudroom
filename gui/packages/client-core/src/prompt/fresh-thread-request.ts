@@ -18,7 +18,7 @@ export function buildFreshThreadRequest({
 }: {
   thread: Pick<
     Thread,
-    "id" | "projectId" | "environmentId" | "title" | "titleFallback" | "sectionId"
+    "id" | "projectId" | "environmentId" | "title" | "titleFallback" | "sectionId" | "codexAccountId"
   >;
   providerId: string;
   execution: FollowUpExecutionSelection;
@@ -31,6 +31,7 @@ export function buildFreshThreadRequest({
   return {
     projectId: thread.projectId,
     providerId,
+    ...(providerId === "codex" && thread.codexAccountId ? { codexAccountId: thread.codexAccountId } : {}),
     environment:
       thread.environmentId === null
         ? { type: "project-default" }

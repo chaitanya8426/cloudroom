@@ -565,6 +565,8 @@ export const threads = sqliteTable(
     }),
     providerId: text("provider_id").notNull(),
     modelOverride: text("model_override"),
+    codexAccountId: text("codex_account_id"),
+    codexAccountOwnerId: text("codex_account_owner_id"),
     reasoningLevelOverride: text(
       "reasoning_level_override",
     ).$type<ReasoningLevel>(),

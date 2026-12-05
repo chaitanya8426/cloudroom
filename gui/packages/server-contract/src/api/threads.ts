@@ -119,6 +119,7 @@ export const createThreadRequestSchema = z
     /** Cloud only: optional named Cloud environment override (ADR 20261201-163000). Omitted auto-matches by repo/org. */
     cloudEnvironmentId: z.string().regex(/^cenv_[a-z0-9]{12,32}$/).nullable().optional(),
     providerId: z.string().min(1).optional(),
+    codexAccountId: z.string().min(1).max(128).optional(),
     origin: threadCreateOriginSchema,
     originPluginId: z.string().min(1).optional(),
     pluginMetadata: pluginMetadataSchema.optional(),

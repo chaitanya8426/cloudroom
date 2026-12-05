@@ -328,6 +328,8 @@ class Teleport {
         "teleport_unavailable",
         "Teleport requires a local parent thread with a workspace.",
       );
+    if (thread.codexAccountId != null)
+      throw new ApiError(409, "codex_account_requires_local", "This Codex account assignment is available in Local threads. Start a fresh Cloud thread to work in Cloud.");
     // Its files would be other projects' files and secrets, so none could go (#1120), and the agent would have nothing.
     if (homeFolder(environment.path))
       throw new ApiError(
@@ -346,6 +348,8 @@ class Teleport {
       for (const child of listNonDeletedChildThreads(this.deps.db, {
         parentThreadId: all[i]!.id,
       })) {
+        if (child.codexAccountId != null)
+          throw new ApiError(409, "codex_account_requires_local", "A child thread has an assigned Codex account and needs to stay Local.");
         if (child.executionTarget !== "cloud") all.push(child);
         else if (blocksTeleport(this.deps, child)) throw openCloudChild(child);
       }

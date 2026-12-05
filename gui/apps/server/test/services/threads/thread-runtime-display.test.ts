@@ -225,6 +225,8 @@ function createThreadListEntry(
     executionTarget: args.thread.executionTarget ?? "local",
     purpose: args.thread.purpose ?? null,
     modelOverride: null,
+    codexAccountId: args.thread.codexAccountId ?? null,
+    codexAccountOwnerId: null,
     reasoningLevelOverride: null,
     storageDeletedAt: null,
     environmentBranchName: null,

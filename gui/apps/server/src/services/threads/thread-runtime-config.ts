@@ -3,7 +3,7 @@ import {
   resolveHostEnvironment,
   mergeHostAndProviderEnvironment,
 } from "../hosts/host-environment.js";
-import { getAppSettings, getEnvironment, getHost, getProject } from "@cloudroom/db";
+import { getAppSettings, getEnvironment, getHost, getProject, getThread } from "@cloudroom/db";
 import { stripGitUrlCredentials } from "@cloudroom/domain";
 import type {
   DynamicTool,
@@ -160,6 +160,7 @@ export async function resolveThreadRuntimeCommandConfig(
   // read and its error queues the message instead of losing it.
   if (
     !args.reuseLastIfSlow ||
+    args.thread.codexAccountId != null ||
     last?.key !== key ||
     silentDaemonSession(deps, hostId) !== null
   ) {
@@ -197,6 +198,11 @@ async function readThreadRuntimeCommandConfig(
   const host = getHost(deps.db, args.environment.hostId);
   if (!host) {
     throw new ApiError(404, "host_not_found", "Host not found");
+  }
+  const primaryHostId = readPrimaryHostIdFromDataDir({ dataDir: deps.config.dataDir });
+  const assignedCodexAccount = args.thread.codexAccountId != null;
+  if (assignedCodexAccount && (host.id !== primaryHostId || args.thread.providerId !== "codex")) {
+    throw new ApiError(409, "codex_account_requires_local", "Run this assigned Codex thread on the computer where it was created.");
   }
 
   const [projectSkillSources, sharedSkills, workspaceAgentInstructions] =
@@ -261,29 +267,33 @@ async function readThreadRuntimeCommandConfig(
     },
     skillIdsByPlugin,
   });
+  const codexEnv = args.thread.providerId === "codex"
+    ? await cloudroom(deps).codexAccounts.environment(
+        args.thread.codexAccountId,
+        assignedCodexAccount ? (getThread(deps.db, args.thread.id)?.codexAccountOwnerId ?? null) : undefined,
+      )
+    : [];
+  const providerEnv = await providerLoginEnvironment(deps, {
+    hostId: host.id,
+    providerId: args.thread.providerId,
+    threadId: args.thread.id,
+    projectId: project.id,
+    ...(args.model ? { model: args.model } : {}),
+  });
   const contributedEnv = mergeHostAndProviderEnvironment(
     [
       // This app's `~/.deepapi` exists only on this computer, so other computers' threads get the key here (#3119).
       // A machine setting of the same name comes later and wins.
-      ...(readPrimaryHostIdFromDataDir({ dataDir: deps.config.dataDir }) ===
-      host.id
+      ...(primaryHostId === host.id
         ? []
         : cloudroom(deps).sandboxes.deepapiEnvironment()),
       ...(await resolveHostEnvironment(deps, {
         hostId: host.id,
         projectId: project.id,
       })),
-      ...(args.thread.providerId === "codex"
-        ? await cloudroom(deps).codexAccounts.environment()
-        : []),
+      ...(assignedCodexAccount ? [] : codexEnv),
     ],
-    await providerLoginEnvironment(deps, {
-      hostId: host.id,
-      providerId: args.thread.providerId,
-      threadId: args.thread.id,
-      projectId: project.id,
-      ...(args.model ? { model: args.model } : {}),
-    }),
+    assignedCodexAccount ? mergeHostAndProviderEnvironment(providerEnv, codexEnv) : providerEnv,
   );
   const injectedSkillSources = resolveSkillCatalog(deps, {
     projectSkillSources,

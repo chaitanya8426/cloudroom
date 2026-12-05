@@ -23,6 +23,7 @@ import { setPluginAgentContributions } from "../../src/services/plugins/plugin-a
 import { readSkillTreeManifest } from "../../src/services/skills/injected-skills.js";
 import type { PluginAgentToolContribution } from "../../src/services/plugins/plugin-service.js";
 import { resolveThreadRuntimeCommandConfig } from "../../src/services/threads/thread-runtime-config.js";
+import { createThreadRecord, savedSpawnIntent, spawnConflicts, spawnIntent } from "../../src/services/threads/thread-create-helpers.js";
 import { cloudroom } from "../../src/services/cloudroom/commands.js";
 import {
   buildExecutionOptions,
@@ -162,6 +163,43 @@ function registerRemoteRuntimeFileResponder(
 }
 
 describe("thread runtime config", () => {
+  it("uses each Local Windows thread's saved Codex account and owner", async () => {
+    await withTestHarness({}, async (harness) => {
+      const { host } = seedHostSession(harness.deps, { id: "host-assigned-codex", platform: "win32" });
+      seedPrimaryHost(harness.deps, host.id);
+      const workspacePath = path.join(harness.config.dataDir, "codex-accounts-workspace");
+      await mkdir(workspacePath);
+      const { project } = seedProjectWithSource(harness.deps, { hostId: host.id, path: workspacePath });
+      const environment = seedEnvironment(harness.deps, { hostId: host.id, projectId: project.id, path: workspacePath });
+      const auth = vi.spyOn(cloudroom(harness.deps).codexAccounts, "environment").mockImplementation(async (id, owner) => [
+        { name: "CLOUDROOM_CODEX_ACCESS_TOKEN", value: `fixture-${owner}-${id}`, reason: "fixture", source: { core: "machine-environment" } },
+      ]);
+      const request = {
+        projectId: project.id, providerId: "codex", environment: { type: "reuse", environmentId: environment.id },
+        origin: "app", input: [], startedOnBehalfOf: null, titleFallback: null, visibility: "visible",
+      } as const;
+      const create = (id: string) => createThreadRecord(harness.deps, {
+        environmentId: environment.id,
+        request: { ...request, input: [], pluginMetadata: null, codexAccountId: id, codexAccountOwnerId: "cloudroom-owner" },
+      });
+      const first = create("a");
+      const second = create("b");
+      expect(first.codexAccountId).toBe("a");
+      expect(second.codexAccountId).toBe("b");
+      const response = await harness.app.request(`/api/v1/threads/${first.id}`);
+      expect(response.status).toBe(200);
+      const publicThread = await response.json();
+      expect(publicThread).toMatchObject({ codexAccountId: "a" });
+      expect(publicThread).not.toHaveProperty("codexAccountOwnerId");
+      expect(spawnConflicts(spawnIntent({ ...request, input: [], codexAccountId: "b" }), savedSpawnIntent(harness.deps, first))).toBe(true);
+      const configs = await Promise.all([first, second].map((thread) => resolveThreadRuntimeCommandConfig(harness.deps, { environment, thread, model: "codex-model" })));
+      expect(configs.map((config) => config.contributedEnv.find(({ name }) => name === "CLOUDROOM_CODEX_ACCESS_TOKEN")?.value)).toEqual([
+        "fixture-cloudroom-owner-a", "fixture-cloudroom-owner-b",
+      ]);
+      expect(auth).toHaveBeenCalledTimes(2);
+    });
+  }, 20_000);
+
   it("carries a configured ACP agent's launch spec on thread start and turn submit", async () => {
     await withTestHarness(
       {

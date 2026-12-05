@@ -121,6 +121,7 @@ export function buildEnvironmentProvisionCommand(
 /** What a spawn asked for. A missing field was not given, so it never conflicts. */
 export type SpawnIntent = Partial<
   Record<
+    | "codexAccountId"
     | "environmentId"
     | "hostId"
     | "model"
@@ -151,6 +152,7 @@ export function spawnIntent(
   return {
     prompt: promptKey(request.input),
     providerId: request.providerId,
+    codexAccountId: request.codexAccountId ?? (request.originKind === "fork" ? undefined : null),
     model: request.model,
     reasoningLevel: request.reasoningLevel,
     hostId:
@@ -207,6 +209,7 @@ export function savedSpawnIntent(
   return {
     prompt: fork ? undefined : promptKey(first?.input ?? []),
     providerId: thread.providerId,
+    codexAccountId: thread.codexAccountId ?? null,
     model: fork ? undefined : first?.execution?.model,
     reasoningLevel: fork ? undefined : first?.execution?.reasoningLevel,
     hostId:
@@ -224,7 +227,8 @@ export function spawnConflicts(
 ): boolean {
   return Object.entries(retry).some(([key, value]) => {
     const saved = first[key as keyof SpawnIntent];
-    return value !== undefined && saved !== undefined && value !== saved;
+    return value !== undefined &&
+      (key === "codexAccountId" || saved !== undefined) && value !== saved;
   });
 }
 
@@ -260,6 +264,8 @@ export function createThreadRecord(
       projectId: args.request.projectId,
       environmentId: args.environmentId,
       providerId: args.request.providerId,
+      ...(args.request.codexAccountId !== undefined ? { codexAccountId: args.request.codexAccountId } : {}),
+      ...(args.request.codexAccountOwnerId !== undefined ? { codexAccountOwnerId: args.request.codexAccountOwnerId } : {}),
       title: args.request.title ?? null,
       titleFallback: args.request.titleFallback,
       pinned: args.request.pinned,

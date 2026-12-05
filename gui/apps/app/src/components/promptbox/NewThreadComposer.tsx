@@ -30,6 +30,8 @@ import { OneClickScans } from "@/components/ActivationChecklist";
 import { TryCloudHint } from "@/components/promptbox/TryCloudHint";
 import { CloudBranchPicker, CloudEnvPicker } from "./CloudBranchPicker";
 import { Button } from "@cloudroom/shared-ui/button";
+import { useCodexAccountChoices } from "@/hooks/queries/codex-account-queries";
+import { CodexAccountPicker } from "./CodexAccountPicker";
 import { Icon } from "@cloudroom/shared-ui/icon";
 import {
   getPluginConfigurationRoutePath,
@@ -240,6 +242,7 @@ export function resolveSubmittedExecutionSources(
 }
 
 export interface NewThreadComposerSubmission extends NewThreadRequest {
+  codexAccountId?: CreateThreadRequest["codexAccountId"];
   pluginSubmission?: CreateThreadRequest["pluginSubmission"];
   sendAt?: number;
   cloudTarget?: "vps" | "cloud";
@@ -1922,6 +1925,14 @@ export function NewThreadComposer({
     seed?.executionTarget !== undefined || seed?.environment !== undefined;
   // A Local pick counts only when Cloud could have taken the thread.
   const pickedLocal = pickedEnvironment?.target === "local" && !cloudLocked && cloudCanRunHarness(selectedProviderId);
+  const canChooseCodexAccount =
+    executionTarget === "local" &&
+    selectedProviderId === "codex" &&
+    selectionScope === "new-thread" &&
+    resetKey == null &&
+    (executionOptionsRouting.hostId == null || executionOptionsRouting.hostId === primaryHostId);
+  const { data: codexAccounts } = useCodexAccountChoices(canChooseCodexAccount);
+  const [codexAccountId, setCodexAccountId] = useState("");
   const submitDraft = useCallback(
     async (
       blockedReason: string | null,
@@ -1955,6 +1966,7 @@ export function NewThreadComposer({
       const request: NewThreadComposerSubmission = {
         projectId,
         providerId: selectedProviderId,
+        ...(canChooseCodexAccount && codexAccountId ? { codexAccountId } : {}),
         model: selectedThreadModel,
         reasoningLevel,
         permissionMode: executionTarget === "cloud" ? "full" : permissionMode,
@@ -1985,6 +1997,7 @@ export function NewThreadComposer({
       setComposerError(null);
       try {
         await onSubmit(request);
+        setCodexAccountId("");
         promptDraft.clearIfCurrentMatches(submittedDraft);
         if (executionTarget === "cloud")
           clearCloudroomRequestId(promptDraft.storageKey);
@@ -2021,6 +2034,8 @@ export function NewThreadComposer({
     },
     [
       clearReuseEnvironment,
+      canChooseCodexAccount,
+      codexAccountId,
       executionTarget,
       executionInputSources,
       onSubmit,
@@ -2344,9 +2359,12 @@ export function NewThreadComposer({
                   />
                 )))
               ),
-            header: claudeMissing ? (
+            header: claudeMissing || (canChooseCodexAccount && Boolean(codexAccounts?.length || codexAccountId)) ? (
               <>
-                <CloudClaudeStrip onSwitchToCodex={codexOffered && !locks.provider ? switchToCodex : null} />
+                {claudeMissing ? <CloudClaudeStrip onSwitchToCodex={codexOffered && !locks.provider ? switchToCodex : null} /> : null}
+                {canChooseCodexAccount && (codexAccounts?.length || codexAccountId) ? (
+                  <CodexAccountPicker accounts={codexAccounts} value={codexAccountId} onChange={setCodexAccountId} disabled={isSubmitting} />
+                ) : null}
                 {options.header}
               </>
             ) : options.header,
@@ -2406,6 +2424,9 @@ export function NewThreadComposer({
       executionTarget,
       selectCloudTarget,
       cloudLocked,
+      canChooseCodexAccount,
+      codexAccountId,
+      codexAccounts,
       activeModel,
       composerError,
       currentDraft,

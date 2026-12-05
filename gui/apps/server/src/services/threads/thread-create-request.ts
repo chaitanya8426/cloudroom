@@ -38,6 +38,7 @@ export interface ThreadCreateServiceRequestInput {
   permissionMode?: CreateThreadRequest["permissionMode"];
   projectId: string;
   providerId?: CreateThreadRequest["providerId"];
+  codexAccountId?: CreateThreadRequest["codexAccountId"];
   reasoningLevel?: CreateThreadRequest["reasoningLevel"];
   serviceTier?: CreateThreadRequest["serviceTier"];
   sourceSeqEnd?: CreateThreadRequest["sourceSeqEnd"];
@@ -54,6 +55,7 @@ export interface ThreadCreateServiceRequest extends Omit<
   environment: EnvironmentArgs | ProviderEnvironmentArgs;
   pluginMetadata: { pluginId: string; metadata: JsonObject } | null;
   providerId: string;
+  codexAccountOwnerId?: string;
   titleFallback: string | null;
   visibility: ThreadVisibility;
 }

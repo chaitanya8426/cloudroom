@@ -110,6 +110,7 @@ import {
 } from "@/components/thread/ThreadActionsMenu";
 import { ThreadShareButton } from "@/components/thread/ThreadShareButton";
 import { PluginThreadHeaderActions } from "@/components/plugin/PluginThreadHeaderActions";
+import { AssignedCodexAccountLabel } from "@/components/thread/AssignedCodexAccountLabel";
 import {
   formatEnvironmentDisplay,
   type EnvironmentDisplayHostContext,
@@ -3164,6 +3165,11 @@ function ThreadDetailViewInternal(props: ThreadRoutePathArgs) {
             header={
               <>
                 {timelineHeader}
+                {thread.codexAccountId ? (
+                  <p className="truncate px-4 pb-1 text-xs text-muted-foreground">
+                    <AssignedCodexAccountLabel accountId={thread.codexAccountId} />
+                  </p>
+                ) : null}
                 {showSubagentBar ? (
                   <SubagentBar
                     childThreads={childThreadSubsetQuery.data ?? []}

@@ -88,10 +88,17 @@ export class CodexAccounts {
     private readonly switched: () => void,
   ) {}
 
-  /** The selected account's sign-in for a Local Codex thread. None means the Mac's own `~/.codex` login. */
-  async environment(): Promise<HostDaemonContributedEnvEntry[]> {
-    const state = await this.load().catch(() => null);
-    const account = state?.accounts.find(each => each.id === state.selected);
+  /** Resolve a thread assignment before allowing its first turn to start. */
+  async requireAvailable(id: string, ownerId?: string | null): Promise<string> {
+    return (await this.assignedAccount(id, ownerId)).ownerId;
+  }
+
+  /** A Local Codex thread uses its assignment, or the current default when unassigned. */
+  async environment(id?: string | null, ownerId?: string | null): Promise<HostDaemonContributedEnvEntry[]> {
+    const state = id == null ? await this.load().catch(() => null) : null;
+    const account = id == null
+      ? state?.accounts.find(each => each.id === state.selected)
+      : (await this.assignedAccount(id, ownerId)).account;
     if (!account) return [];
     const reason = `Cloudroom Codex account ${account.email ?? account.id}`, source = { core: "machine-environment" as const };
     return [
@@ -99,6 +106,23 @@ export class CodexAccounts {
       { name: "CLOUDROOM_CODEX_ACCOUNT_ID", value: account.accountId ?? "", source, reason },
       { name: "CLOUDROOM_CODEX_PLAN_TYPE", value: planType(account.accessToken) ?? "", source, reason },
     ];
+  }
+
+  private async assignedAccount(id: string, ownerId?: string | null): Promise<{ account: Remote["accounts"][number]; ownerId: string }> {
+    let state = await this.load().catch(() => null);
+    let account = state?.accounts.find(each => each.id === id);
+    if (state && (!account || account.error ||
+      (account.expiresAt !== null && account.expiresAt - Date.now() <= TOKEN_MARGIN_MS))) {
+      state = await this.load(true).catch(() => state);
+      account = state?.accounts.find(each => each.id === id);
+    }
+    const owner = await this.account();
+    if (!state || !owner || state.userId !== owner.userId ||
+      (ownerId !== undefined && ownerId !== owner.userId) || !account || account.error ||
+      (account.expiresAt !== null && account.expiresAt <= Date.now())) {
+      throw new ApiError(409, "codex_account_unavailable", "Reconnect the assigned Codex account in Settings → Agents → Accounts, then retry this thread.");
+    }
+    return { account, ownerId: owner.userId };
   }
 
   /** The selected account's email, while one is selected. */

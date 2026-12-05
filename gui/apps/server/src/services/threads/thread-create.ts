@@ -816,6 +816,28 @@ export async function createThreadFromRequest(
   }
   const sourceId = rawRequestInput.sourceThreadId ?? rawRequestInput.parentThreadId;
   const source = sourceId ? getThread(deps.db, sourceId) : null;
+  const sourceAccountId = rawRequestInput.originKind === "fork" ? source?.codexAccountId : null;
+  const accountId = rawRequestInput.codexAccountId ?? sourceAccountId;
+  let codexAccountOwnerId: string | undefined;
+  if (accountId != null) {
+    if (rawRequestInput.executionTarget === "cloud" || (source !== null && isCloudThread(source)) ||
+      (rawRequestInput.providerId !== undefined && rawRequestInput.providerId !== "codex")) {
+      throw new ApiError(409, "codex_account_requires_local", "A saved Codex account can be assigned only to a Local Codex thread.");
+    }
+    if (sourceAccountId != null && accountId !== sourceAccountId) {
+      throw new ApiError(409, "codex_account_conflict", "A Local history fork keeps its source Codex account. Start a fresh thread to use a different account.");
+    }
+    codexAccountOwnerId = await cloudroom(deps).codexAccounts.requireAvailable(
+      accountId,
+      sourceAccountId != null ? source?.codexAccountOwnerId : undefined,
+    );
+    rawRequestInput = {
+      ...rawRequestInput,
+      codexAccountId: accountId,
+      providerId: "codex",
+      executionInputSources: { ...rawRequestInput.executionInputSources, providerId: "explicit" },
+    };
+  }
   // Every Local fork (fork button, plugin, CLI) passes here, so a new worktree always gets the source's code. Once: a
   // text fork's recursion (importedText) already carries the prepared environment.
   if (source !== null && !isCloudThread(source) && rawRequestInput.originKind === "fork" && rawRequestInput.sourceThreadId && rawRequestInput.executionTarget !== "cloud" && !options.freshFork && !options.importedText) {
@@ -1101,6 +1123,7 @@ export async function createThreadFromRequest(
   }
   const request: ThreadCreateServiceRequest = {
     ...requestRest,
+    ...(codexAccountOwnerId === undefined ? {} : { codexAccountOwnerId }),
     ...(hierarchyParentThreadId
       ? { parentThreadId: hierarchyParentThreadId }
       : {}),

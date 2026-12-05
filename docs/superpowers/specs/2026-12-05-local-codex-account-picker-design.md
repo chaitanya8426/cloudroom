@@ -13,7 +13,7 @@ The first release covers Local Codex threads on Windows. A Codex subagent runnin
 
 ## How the assignment works
 
-Send an optional saved-account ID through the Local Codex create request. Validate it against the Codex accounts for the signed-in Cloudroom user and persist it with the thread before the first turn can start. A missing value means the thread uses the default. Labels and usage data come from the existing Accounts service. The assignment stores the ID alone, so it survives display-name changes and token refreshes.
+Send an optional saved-account ID through the Local Codex create request. Validate it against the Codex accounts for the signed-in Cloudroom user and persist the assignment and its owner with the thread before the first turn can start. A missing value means the thread uses the default. Labels and usage data come from the existing Accounts service, so assignments survive display-name changes and token refreshes.
 
 When preparing a turn, resolve the saved ID under the current Cloudroom owner. Reuse the existing Codex account service and per-thread app-server connection. Refresh the assigned account when needed and pass only its current authorization to that thread’s connection. If the account is unavailable after refresh, block that dispatch and preserve queued work. Account tokens stay on the existing server-to-Codex authentication path. The composer receives display metadata and stores the selected ID with the thread.
 

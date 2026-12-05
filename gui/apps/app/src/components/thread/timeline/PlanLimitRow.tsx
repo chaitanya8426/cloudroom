@@ -49,6 +49,7 @@ import {
   switchAccount,
   usePlanLimitAccounts,
 } from "./plan-limit-accounts";
+import { AssignedCodexAccountLabel } from "../AssignedCodexAccountLabel";
 
 type Logo = {
   icon: ComponentType<{ className?: string }>;
@@ -119,6 +120,7 @@ export function PlanLimitRow({
   const accounts = usePlanLimitAccounts(
     thread?.providerId ?? "",
     thread?.executionTarget !== "cloud",
+    { enabled: thread?.codexAccountId == null },
   );
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
@@ -220,7 +222,7 @@ export function PlanLimitRow({
   const execution =
     thread?.executionTarget === "cloud" ? "cloud_sandbox" : "local";
   useEffect(() => {
-    if (!shown || refusal || !accounts.loaded || !agentsLoaded) return;
+    if (!shown || refusal || thread?.codexAccountId != null || !accounts.loaded || !agentsLoaded) return;
     if (Date.now() - rowAt > CARD_VIEW_MS) return;
     reportLimitCardViewed({
       key: rowId,
@@ -229,7 +231,7 @@ export function PlanLimitRow({
       can_switch_account: accounts.others.length > 0,
       other_agents: agents.length,
     });
-  }, [shown, refusal, accounts.loaded, agentsLoaded, rowId, rowAt, provider, execution, accounts.others.length, agents.length]);
+  }, [shown, refusal, thread?.codexAccountId, accounts.loaded, agentsLoaded, rowId, rowAt, provider, execution, accounts.others.length, agents.length]);
   if (!thread) return null;
   if (switching || switched) {
     if (switched && stopped && now - switched.at > SWITCH_STALE_MS) {
@@ -268,6 +270,17 @@ export function PlanLimitRow({
         detail={detail}
         className={className}
       />
+    );
+  }
+  if (thread.codexAccountId && !refusal) {
+    const reset = detailReset(detail, rowAt);
+    return (
+      <div className={cn("flex flex-col gap-1 py-1", className)}>
+        <p className="text-base font-semibold text-foreground">
+          <AssignedCodexAccountLabel accountId={thread.codexAccountId} /> reached a usage limit
+        </p>
+        {reset ? <p className="text-sm text-muted-foreground">{reset}</p> : null}
+      </div>
     );
   }
   const isCloud = thread.executionTarget === "cloud";

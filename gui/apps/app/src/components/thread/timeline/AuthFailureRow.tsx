@@ -1,6 +1,7 @@
 import { createContext, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
+import { Link } from "react-router";
 import { PROVIDER_AUTH_FAILED_TITLE, type ThreadTimelineViewRow } from "@cloudroom/thread-view";
 import { Button } from "@cloudroom/shared-ui/button";
 import { Icon } from "@cloudroom/shared-ui/icon";
@@ -30,6 +31,7 @@ import {
 import { isGoogleVerifyRow } from "./GoogleVerifyRow";
 import { hermesLoginRow } from "./CloudLoginRow";
 import { MenuRow, SplitButton } from "./PlanLimitRow";
+import { AssignedCodexAccountLabel } from "../AssignedCodexAccountLabel";
 
 /** The latest auth-failure or Hermes-login error row at the tail of a stopped thread. */
 export const LatestAuthFailureRowIdContext = createContext<string | null>(null);
@@ -449,7 +451,21 @@ export function AuthFailureRow({
         ) : null}
       </p>
       <div className="pl-7">
-        {isClaude && !remoteAccount ? (
+        {thread?.codexAccountId ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-xs text-muted-foreground">
+              Reconnect <AssignedCodexAccountLabel accountId={thread.codexAccountId} />, then retry this thread.
+            </p>
+            <div className="flex items-center gap-2">
+              <Button asChild type="button" size="sm" variant="outline">
+                <Link to="/settings/plugins/accounts?agent=codex">Manage accounts</Link>
+              </Button>
+              <Button type="button" size="sm" variant="outline" disabled={continuing} onClick={onContinue}>
+                {continuing ? "Retrying…" : "Retry"}
+              </Button>
+            </div>
+          </div>
+        ) : isClaude && !remoteAccount ? (
           addedAccount ? (
             <AddedClaudeInlineSignIn
               key={addedAccount.id}

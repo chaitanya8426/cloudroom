@@ -169,6 +169,7 @@ function toPublicThread(thread: Thread): Thread {
     projectId: thread.projectId,
     environmentId: thread.environmentId,
     providerId: thread.providerId,
+    ...(thread.codexAccountId ? { codexAccountId: thread.codexAccountId } : {}),
     title: thread.title,
     titleFallback: thread.titleFallback,
     ...(thread.purpose ? { purpose: thread.purpose } : {}),

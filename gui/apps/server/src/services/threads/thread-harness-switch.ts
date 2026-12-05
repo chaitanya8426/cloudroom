@@ -188,6 +188,9 @@ async function switchThenResend(
   const from = await withThreadContextClearGuard(threadId, async () => {
     if (run.late) throw switchTimeout();
     const thread = requireSwitchableThread(deps, threadId);
+    if (thread.codexAccountId != null && target.providerId !== "codex") {
+      throw new ApiError(409, "codex_account_requires_local", "This thread has an assigned Codex account. Start a fresh thread to use another harness.");
+    }
     run.cloud = isCloudThread(thread);
     const unstartedLocalFork =
       !run.cloud &&
